@@ -102,7 +102,11 @@ test("bridge: navigate → snapshot is the ref-based YAML with usable refs (AC#1
   // The link ref is addressable and its href is readable from the snapshot.
   const linkLine = snap.split("\n").find((l) => l.includes("open the target page"));
   const linkRef = linkLine.match(/\[ref=(e\d+)\]/)[1];
-  assert.equal(hrefOfRef(snap, linkRef), "/target", "href parses from the /url: child line");
+  // Playwright >= 1.66 prints same-origin hrefs relative to the page ("target"),
+  // older versions print them as written ("/target"). Both must resolve the same.
+  const linkHref = hrefOfRef(snap, linkRef);
+  assert.ok(linkHref, "href parses from the /url: child line");
+  assert.equal(resolveHref(`${base}/`, linkHref), `${base}/target`, "the href resolves to the target page");
 });
 
 test("bridge: warmContext is idempotent — the cold start never sits inside a loop (AC#2)", async (t) => {
@@ -128,7 +132,7 @@ test("bridge: click that never settles → timedOut error → href navigation re
   const linkLine = snap.split("\n").find((l) => l.includes("open the target page"));
   const linkRef = linkLine.match(/\[ref=(e\d+)\]/)[1];
   const href = hrefOfRef(snap, linkRef);
-  assert.equal(href, "/target");
+  assert.equal(resolveHref(`${base}/`, href), `${base}/target`);
 
   // The click navigates to a page whose response never ends → the settle wait
   // never completes → the MCP client times the call out (-32001). The module
